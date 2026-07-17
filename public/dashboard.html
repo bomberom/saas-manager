@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaaS Orchestrator</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+                        'float': '0 10px 40px -10px rgba(0,0,0,0.08)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Utilities */
+        body { background-color: transparent; }
+        .glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.5); }
+        .dark .glass { background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.05); }
+        .modal-overlay { background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Spinner */
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,0.3); border-radius: 50%;
+            border-top-color: white; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* Layout Transitions */
+        .tab-content { display: none; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+
+    <script>
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark')
+        } else {
+            document.documentElement.classList.remove('dark')
+        }
+    </script>
+</head>
+<body class="text-slate-800 dark:text-slate-200 antialiased flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+
+    <!-- Premium Mesh Gradient Background -->
+    <div class="fixed inset-0 z-[-1] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-brand-100/40 via-slate-50 to-white dark:from-brand-900/20 dark:via-slate-950 dark:to-slate-950 transition-colors duration-500"></div>
+
+    <!-- Background Blobs (Vercel-like subtle gradients) -->
+    <div class="fixed inset-0 z-[-1] overflow-hidden pointer-events-none">
+        <div class="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-brand-200 dark:bg-brand-900/30 opacity-50 blur-[80px]"></div>
+        <div class="absolute bottom-[-10%] right-[-5%] w-[600px] h-[600px] rounded-full bg-blue-100 dark:bg-slate-800/40 opacity-60 blur-[100px]"></div>
+    </div>
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex flex-col w-64 h-full glass border-r border-white/50 dark:border-slate-800/50 z-20">
+        <div class="p-6 flex items-center gap-3">
+            <svg class="w-7 h-7 text-brand-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+            <h1 class="font-bold text-lg text-slate-900 dark:text-white tracking-tight">SaaS Manager</h1>
+        </div>
+
+        <div class="px-6 mb-6">
+            <div class="bg-white/60 dark:bg-slate-900/50 p-4 rounded-xl border border-white/50 dark:border-slate-800/50 shadow-sm">
+                <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Active Tenants</p>
+                <p class="text-3xl font-bold text-brand-600" id="tenant-count">0</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 px-4 flex flex-col gap-1">
+            <button onclick="switchTab('tenants')" id="tab-btn-tenants" class="nav-btn active flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors bg-brand-50 text-brand-700 shadow-sm">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                Tenants
+            </button>
+            <button onclick="switchTab('packages')" id="tab-btn-packages" class="nav-btn flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                Packages
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-slate-200 dark:border-slate-700/50">
+            <button class="logout-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                Logout
+            </button>
+        </div>
+    </aside>
+
+    <!-- Mobile Header -->
+    <header class="md:hidden fixed top-0 left-0 right-0 glass h-16 px-4 flex items-center justify-center z-20 border-b border-white/50 dark:border-slate-800/50 shadow-sm">
+        <div class="flex items-center gap-2">
+            <svg class="w-6 h-6 text-brand-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+            <h1 class="font-bold text-slate-900 dark:text-white tracking-tight">SaaS Manager</h1>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 h-full flex flex-col relative bg-slate-50/30 dark:bg-transparent">
+        
+        <!-- Desktop Topbar -->
+        <header class="hidden md:flex h-16 w-full items-center justify-between bg-white/90 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 px-8 shrink-0 sticky top-0 z-30">
+            <div class="flex items-center gap-2 text-sm">
+                <span class="text-slate-500 dark:text-slate-400 font-medium" data-i18n="admin-portal">Admin Portal</span>
+                <span class="text-slate-300">/</span>
+                <span class="font-bold text-slate-900 dark:text-white" id="topbar-title" data-i18n="managed-instances">Managed Instances</span>
+            </div>
+            <div class="flex items-center gap-4">
+                
+                <!-- Theme Toggle -->
+                <button id="theme-toggle" onclick="toggleTheme()" class="text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" title="Toggle Theme">
+                    <svg id="theme-icon-dark" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    <svg id="theme-icon-light" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                </button>
+                <!-- Language Toggle -->
+                <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                    <button id="btn-lang-id" onclick="setLanguage('id')" class="px-2 py-1 text-[10px] font-bold uppercase rounded-md bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 shadow-sm cursor-pointer">ID</button>
+                    <button id="btn-lang-en" onclick="setLanguage('en')" class="px-2 py-1 text-[10px] font-bold uppercase rounded-md text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400 transition-colors cursor-pointer">EN</button>
+                </div>
+                <!-- Bell Icon -->
+                <button class="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300 transition-colors" title="Notifications">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                </button>
+                <div class="h-6 w-px bg-slate-200"></div>
+                <div class="relative">
+                    <div id="admin-menu-btn" onclick="toggleAdminDropdown()" class="flex items-center gap-2 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 px-2 py-1 rounded-lg transition-colors">
+                        <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold text-xs uppercase border border-brand-200">
+                            A
+                        </div>
+                        <span class="text-sm font-semibold text-slate-800 dark:text-slate-200">Administrator</span>
+                    </div>
+                    <!-- Dropdown -->
+                    <div id="admin-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 rounded-xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] border border-slate-100 dark:border-slate-800 z-50 py-1">
+                        <button onclick="openChangePwdModal()" class="w-full text-left px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 dark:bg-slate-800 flex items-center gap-2">
+                            <svg class="w-4 h-4 text-slate-400 dark:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                            <span data-i18n="change-pwd">Change Password</span>
+                        </button>
+                        <button class="logout-btn w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2">
+                            <svg class="w-4 h-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            <span data-i18n="logout">Logout</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto p-4 pt-20 md:pt-8 md:p-8">
+        
+            <!-- Tenants Tab -->
+            <div id="tenants-tab" class="tab-content active w-full">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900 dark:text-white" data-i18n="managed-instances">Managed Instances</h2>
+                    <p class="text-slate-500 dark:text-slate-400 text-sm mt-1" data-i18n="monitor-manage">Monitor and manage all your deployed tenants.</p>
+                </div>
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <!-- Live Search -->
+                    <div class="relative w-full sm:w-64">
+                        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <input type="text" id="search-tenant" data-i18n="search-tenants" placeholder="Search tenants..." class="w-full pl-9 pr-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-slate-900/40 focus:bg-white dark:bg-slate-900 focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all outline-none text-sm">
+                    </div>
+                    <!-- Create Button -->
+                    <button onclick="openProvisionModal()" class="shrink-0 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center gap-2">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span data-i18n="new-tenant">New Tenant</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="bg-white/70 dark:bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white dark:border-slate-800 shadow-soft dark:shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[700px]">
+                        <thead>
+                            <tr class="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider" data-i18n="tenant">Tenant</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider" data-i18n="package">Package</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider" data-i18n="expires">Expires</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider" data-i18n="status-port">Status & Port</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-right" data-i18n="actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tenants-tbody" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Packages Tab -->
+        <div id="packages-tab" class="tab-content w-full">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-900 dark:text-white" data-i18n="sub-packages">Subscription Packages</h2>
+                    <p class="text-slate-500 dark:text-slate-400 text-sm mt-1" data-i18n="config-limits">Configure limits and gateways for your plans.</p>
+                </div>
+                <button onclick="openCreatePkgModal()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span data-i18n="new-package">New Package</span>
+                </button>
+            </div>
+
+            <div class="bg-white/70 dark:bg-slate-900/60 backdrop-blur-md rounded-2xl border border-white dark:border-slate-800 shadow-soft dark:shadow-[0_8px_30px_rgb(0,0,0,0.4)] overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[600px]">
+                        <thead>
+                            <tr class="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider" data-i18n="name">Name</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider" data-i18n="limits">Limits</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider" data-i18n="features">Features</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-right" data-i18n="actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="packages-tbody" class="divide-y divide-slate-100">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        </div>
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 glass h-16 flex justify-around items-center z-20 pb-safe shadow-[0_-4px_20px_rgba(0,0,0,0.05)] border-t border-white/50 dark:border-slate-800/50">
+        <button onclick="switchTab('tenants')" id="mob-tab-btn-tenants" class="nav-btn active flex flex-col items-center gap-1 p-2 text-brand-600 transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path></svg>
+            <span class="text-[10px] font-semibold">Tenants</span>
+        </button>
+        <button onclick="switchTab('packages')" id="mob-tab-btn-packages" class="nav-btn flex flex-col items-center gap-1 p-2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400 transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+            <span class="text-[10px] font-semibold">Packages</span>
+        </button>
+        <button class="logout-btn flex flex-col items-center gap-1 p-2 text-red-400 hover:text-red-600 transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span class="text-[10px] font-semibold">Logout</span>
+        </button>
+    </nav>
+
+
+    <!-- MODALS SYSTEM -->
+
+    <!-- Provision Tenant Modal -->
+    <div id="provision-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-lg overflow-hidden transform scale-95 transition-transform duration-300 flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Provision New Tenant</h3>
+                <button type="button" onclick="closeProvisionModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="p-6 overflow-y-auto hide-scrollbar">
+                <form id="provision-form" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Tenant ID</label>
+                            <input type="text" id="tenantName" placeholder="e.g., ispalfa" required pattern="[a-zA-Z0-9]+" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Custom Domain</label>
+                            <input type="text" id="domain" placeholder="alfa.billingku.com" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Subscription Package</label>
+                        <select id="packageLevel" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                            <!-- Populated by JS -->
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Admin Username</label>
+                            <input type="text" id="adminUsername" placeholder="Optional (admin)" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Admin Password</label>
+                            <input type="password" id="adminPassword" placeholder="Min 6 chars" required minlength="6" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Company Email</label>
+                            <input type="email" id="email" placeholder="Optional" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">WhatsApp Admin</label>
+                            <input type="text" id="whatsapp" placeholder="Optional" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Expiration</label>
+                            <input type="date" id="expiresAt" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Address</label>
+                            <input type="text" id="address" placeholder="Optional" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    
+                    <div id="alert-box" class="hidden p-3 rounded-lg text-sm mt-4"></div>
+                    
+                    <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 mt-4">
+                        <button type="button" onclick="closeProvisionModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">Cancel</button>
+                        <button type="submit" id="submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                            <span>Deploy Instance</span>
+                            <div class="spinner hidden" id="btn-spinner"></div>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Tenant Modal -->
+    <div id="edit-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-lg overflow-hidden transform scale-95 transition-transform duration-300 flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Edit Instance</h3>
+                <button type="button" onclick="closeEditModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="p-6 overflow-y-auto hide-scrollbar">
+                <form id="edit-form" class="space-y-4">
+                    <input type="hidden" id="edit-id">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Custom Domain</label>
+                            <input type="text" id="edit-domain" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Port</label>
+                            <input type="number" id="edit-port" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Subscription Package</label>
+                        <select id="edit-package" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                            <!-- Populated by JS -->
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Admin Username</label>
+                            <input type="text" id="edit-username" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">New Admin Password</label>
+                            <input type="password" id="edit-password" placeholder="Leave blank to keep" minlength="6" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Company Email</label>
+                            <input type="email" id="edit-email" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">WhatsApp Admin</label>
+                            <input type="text" id="edit-whatsapp" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Expiration</label>
+                            <input type="date" id="edit-expiresAt" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Address</label>
+                            <input type="text" id="edit-address" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    
+                    <div id="edit-alert" class="hidden p-3 rounded-lg text-sm mt-4"></div>
+                    
+                    <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800 mt-4">
+                        <button type="button" onclick="closeEditModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">Cancel</button>
+                        <button type="submit" id="edit-submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                            <span>Save Changes</span>
+                            <div class="spinner hidden" id="edit-btn-spinner"></div>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tenant Sidebar Modal -->
+    <div id="sidebar-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-lg overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Tenant Sidebar Settings</h3>
+                <button type="button" onclick="closeSidebarModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="p-6">
+                <form id="sidebar-form" class="space-y-4">
+                    <input type="hidden" id="sidebar-tenant-id">
+                    <div class="max-h-64 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 dark:bg-slate-800 sticky top-0 border-b border-slate-200 dark:border-slate-700">
+                                <tr>
+                                    <th class="px-4 py-2 font-semibold text-slate-600 dark:text-slate-400">Menu</th>
+                                    <th class="px-4 py-2 font-semibold text-slate-600 dark:text-slate-400">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sidebar-tbody" class="divide-y divide-slate-100">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="sidebar-alert" class="hidden p-3 rounded-lg text-sm mt-2"></div>
+                    <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="closeSidebarModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">Cancel</button>
+                        <button type="submit" id="sidebar-submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                            <span>Save Changes</span>
+                            <div class="spinner hidden" id="sidebar-btn-spinner"></div>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Create Package Modal -->
+    <div id="create-pkg-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-sm overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Create Package</h3>
+                <button type="button" onclick="closeCreatePkgModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="p-6">
+                <form id="package-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Package Name</label>
+                        <input type="text" id="pkgName" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Max Customers</label>
+                            <input type="number" id="pkgMaxCustomers" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Max Routers</label>
+                            <input type="number" id="pkgMaxRouters" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-2">
+                        <input type="checkbox" id="pkgWaGateway" class="w-4 h-4 text-brand-600 rounded border-slate-300">
+                        <label for="pkgWaGateway" class="text-sm text-slate-700 dark:text-slate-300">Enable WhatsApp Gateway</label>
+                    </div>
+                    <div class="flex items-center gap-2 pb-2">
+                        <input type="checkbox" id="pkgPaymentGateway" class="w-4 h-4 text-brand-600 rounded border-slate-300">
+                        <label for="pkgPaymentGateway" class="text-sm text-slate-700 dark:text-slate-300">Enable Payment Gateway</label>
+                    </div>
+                    
+                    <div id="pkg-alert-box" class="hidden p-3 rounded-lg text-sm mt-2"></div>
+                    
+                    <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="closeCreatePkgModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">Cancel</button>
+                        <button type="submit" id="pkg-submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-sm">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Package Modal -->
+    <div id="edit-pkg-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-sm overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Edit Package</h3>
+                <button type="button" onclick="closeEditPkgModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="p-6">
+                <form id="edit-pkg-form" class="space-y-4">
+                    <input type="hidden" id="edit-pkg-id">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Package Name</label>
+                        <input type="text" id="edit-pkg-name" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Max Customers</label>
+                            <input type="number" id="edit-pkg-max-customers" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Max Routers</label>
+                            <input type="number" id="edit-pkg-max-routers" required class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-2">
+                        <input type="checkbox" id="edit-pkg-wa" class="w-4 h-4 text-brand-600 rounded border-slate-300">
+                        <label for="edit-pkg-wa" class="text-sm text-slate-700 dark:text-slate-300">Enable WhatsApp Gateway</label>
+                    </div>
+                    <div class="flex items-center gap-2 pb-2">
+                        <input type="checkbox" id="edit-pkg-payment" class="w-4 h-4 text-brand-600 rounded border-slate-300">
+                        <label for="edit-pkg-payment" class="text-sm text-slate-700 dark:text-slate-300">Enable Payment Gateway</label>
+                    </div>
+                    
+                    <div id="edit-pkg-alert" class="hidden p-3 rounded-lg text-sm mt-2"></div>
+                    
+                    <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="closeEditPkgModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">Cancel</button>
+                        <button type="submit" id="edit-pkg-submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-sm">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Package Sidebar Modal -->
+    <div id="package-sidebar-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-lg overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white">Package Sidebar Settings</h3>
+                <button type="button" onclick="closePackageSidebarModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="p-6">
+                <form id="package-sidebar-form" class="space-y-4">
+                    <input type="hidden" id="package-sidebar-id">
+                    <div class="max-h-64 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 dark:bg-slate-800 sticky top-0 border-b border-slate-200 dark:border-slate-700">
+                                <tr>
+                                    <th class="px-4 py-2 font-semibold text-slate-600 dark:text-slate-400">Menu</th>
+                                    <th class="px-4 py-2 font-semibold text-slate-600 dark:text-slate-400">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="package-sidebar-tbody" class="divide-y divide-slate-100">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="package-sidebar-alert" class="hidden p-3 rounded-lg text-sm mt-2"></div>
+                    <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="closePackageSidebarModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">Cancel</button>
+                        <button type="submit" id="package-sidebar-submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                            <span>Save Changes</span>
+                            <div class="spinner hidden" id="package-sidebar-btn-spinner"></div>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Change Password Modal -->
+    <div id="change-pwd-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-sm overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white" data-i18n="change-pwd">Change Password</h3>
+                <button type="button" onclick="closeChangePwdModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            <div class="p-6">
+                <form id="change-pwd-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" data-i18n="new-pwd">New Password</label>
+                        <input type="password" id="new-admin-pwd" required minlength="6" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 outline-none text-sm bg-slate-50 dark:bg-slate-900/50 dark:text-white">
+                    </div>
+                    <div id="pwd-alert" class="hidden p-3 rounded-lg text-sm mt-2"></div>
+                    <div class="pt-4 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+                        <button type="button" onclick="closeChangePwdModal()" class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" data-i18n="cancel">Cancel</button>
+                        <button type="submit" id="pwd-submit-btn" class="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                            <span data-i18n="save">Save Changes</span>
+                            <div class="spinner hidden" id="pwd-btn-spinner"></div>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-confirm-modal" class="modal-overlay hidden fixed inset-0 z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-float dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)] w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300 border border-red-100 dark:border-red-900/30">
+            <div class="p-6 text-center">
+                <div class="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-500 mx-auto flex items-center justify-center mb-4">
+                    <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Delete Instance</h3>
+                <p class="text-slate-500 dark:text-slate-400 text-sm mb-6">Are you sure you want to completely delete instance <strong id="delete-tenant-name" class="text-slate-700 dark:text-slate-300"></strong>? This action cannot be undone and will erase all data.</p>
+                
+                <input type="hidden" id="delete-tenant-id">
+                <div id="delete-alert" class="hidden p-3 rounded-lg text-sm mt-2 mb-4"></div>
+                
+                <div class="flex justify-center gap-3">
+                    <button type="button" onclick="closeDeleteConfirmModal()" class="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors">Cancel</button>
+                    <button type="button" onclick="executeDeleteTenant()" id="delete-submit-btn" class="px-5 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors flex items-center gap-2 shadow-sm shadow-red-500/20">
+                        <span>Yes, Delete It</span>
+                        <div class="spinner hidden" id="delete-btn-spinner"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BUSINESS LOGIC & UI BEHAVIOR -->
+    <script>
+        
+        // Theme Toggle Logic
+        function updateThemeIcon() {
+            const isDark = document.documentElement.classList.contains('dark');
+            document.getElementById('theme-icon-dark').classList.toggle('hidden', isDark);
+            document.getElementById('theme-icon-light').classList.toggle('hidden', !isDark);
+        }
+        function toggleTheme() {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            }
+            updateThemeIcon();
+        }
+        // Initialize Icon
+        document.addEventListener('DOMContentLoaded', () => {
+            updateThemeIcon();
+        });
+
+        // Store all tenants globally for search filtering
+        let allTenantsData = [];
+        
+        const MENU_DEFINITIONS = [
+            { key: 'dashboard', labelDefault: 'Dashboard' },
+            { key: 'mikrotik', labelDefault: 'MikroTik' },
+            { key: 'map', labelDefault: 'Peta Jaringan' },
+            { key: 'acs_pro', labelDefault: 'GenieACS Pro' },
+            { key: 'onu_provision', labelDefault: 'ONU Provision' },
+            { key: 'olts', labelDefault: 'Manajemen OLT' },
+            { key: 'whatsapp', labelDefault: 'WhatsApp' },
+            { key: 'broadcast', labelDefault: 'Broadcast WhatsApp' },
+            { key: 'promo_slides', labelDefault: 'Promo Slides' },
+            { key: 'customers', labelDefault: 'Pelanggan' },
+            { key: 'packages', labelDefault: 'Paket Internet' },
+            { key: 'voucher_packages', labelDefault: 'Paket Voucher' },
+            { key: 'billing', labelDefault: 'Tagihan' },
+            { key: 'digiflazz', labelDefault: 'Digiflazz' },
+            { key: 'collector_payments', labelDefault: 'Approval Kolektor' },
+            { key: 'reports', labelDefault: 'Laporan Keuangan' },
+            { key: 'cashiers_reports', labelDefault: 'Laporan Kasir' },
+            { key: 'payroll', labelDefault: 'Gaji & Payroll' },
+            { key: 'tickets', labelDefault: 'Keluhan Pelanggan' },
+            { key: 'inventory', labelDefault: 'Inventaris (Stok)' },
+            { key: 'attendance', labelDefault: 'Absensi Karyawan' },
+            { key: 'cash_in', labelDefault: 'Kas Masuk' },
+            { key: 'expenses', labelDefault: 'Pengeluaran' },
+            { key: 'expense_categories', labelDefault: 'Kategori Pengeluaran' },
+            { key: 'cashier_attendance', labelDefault: 'Absensi Saya' },
+            { key: 'technicians', labelDefault: 'Teknisi' },
+            { key: 'cashiers', labelDefault: 'Kasir' },
+            { key: 'collectors', labelDefault: 'Kolektor' },
+            { key: 'agents', labelDefault: 'Agent' },
+            { key: 'agents_reports', labelDefault: 'Laporan Agent' },
+            { key: 'update', labelDefault: 'Update GitHub' },
+            { key: 'settings', labelDefault: 'Pengaturan' },
+            { key: 'ewallet_logs', labelDefault: 'Log Notifikasi E-Wallet' },
+            { key: 'backup', labelDefault: 'Backup & Recovery' },
+            { key: 'monitoring', labelDefault: 'Monitoring Sistem' },
+            { key: 'audit_logs', labelDefault: 'Log Aktivitas' }
+        ];
+
+        /* -------------------------------------------------------------
+           TRANSLATION (i18n) LOGIC
+        ------------------------------------------------------------- */
+        const i18n = {
+            en: {
+                "admin-portal": "Admin Portal",
+                "managed-instances": "Managed Instances",
+                "search-tenants": "Search tenants...",
+                "new-tenant": "New Tenant",
+                "monitor-manage": "Monitor and manage all your deployed tenants.",
+                "tenant": "Tenant",
+                "package": "Package",
+                "expires": "Expires",
+                "status-port": "Status & Port",
+                "actions": "Actions",
+                "sub-packages": "Subscription Packages",
+                "config-limits": "Configure limits and gateways for your plans.",
+                "new-package": "New Package",
+                "name": "Name",
+                "limits": "Limits",
+                "features": "Features",
+                "change-pwd": "Change Password",
+                "logout": "Logout",
+                "new-pwd": "New Password",
+                "cancel": "Cancel",
+                "save": "Save Changes"
+            },
+            id: {
+                "admin-portal": "Portal Admin",
+                "managed-instances": "Instans Terkelola",
+                "search-tenants": "Cari tenant...",
+                "new-tenant": "Tenant Baru",
+                "monitor-manage": "Pantau dan kelola semua tenant Anda.",
+                "tenant": "Tenant",
+                "package": "Paket",
+                "expires": "Berakhir",
+                "status-port": "Status & Port",
+                "actions": "Aksi",
+                "sub-packages": "Paket Langganan",
+                "config-limits": "Atur batasan dan gateway untuk paket Anda.",
+                "new-package": "Paket Baru",
+                "name": "Nama",
+                "limits": "Batasan",
+                "features": "Fitur",
+                "change-pwd": "Ubah Password",
+                "logout": "Keluar",
+                "new-pwd": "Password Baru",
+                "cancel": "Batal",
+                "save": "Simpan"
+            }
+        };
+
+        let currentLang = 'en';
+
+        window.setLanguage = function(lang) {
+            currentLang = lang;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[lang][key]) {
+                    if (el.tagName === 'INPUT' && el.type === 'text') {
+                        el.placeholder = i18n[lang][key];
+                    } else {
+                        el.textContent = i18n[lang][key];
+                    }
+                }
+            });
+            // Active state on buttons
+            document.getElementById('btn-lang-id').className = lang === 'id' 
+                ? 'px-2 py-1 text-[10px] font-bold uppercase rounded-md bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 shadow-sm cursor-pointer' 
+                : 'px-2 py-1 text-[10px] font-bold uppercase rounded-md text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400 transition-colors cursor-pointer';
+            document.getElementById('btn-lang-en').className = lang === 'en' 
+                ? 'px-2 py-1 text-[10px] font-bold uppercase rounded-md bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 shadow-sm cursor-pointer' 
+                : 'px-2 py-1 text-[10px] font-bold uppercase rounded-md text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400 transition-colors cursor-pointer';
+            
+            // Update Topbar Title fallback
+            const topbarTitle = document.getElementById('topbar-title');
+            if(topbarTitle) {
+                const isTenants = document.getElementById('tenants-tab').classList.contains('active');
+                topbarTitle.textContent = isTenants ? i18n[lang]['managed-instances'] : i18n[lang]['sub-packages'];
+            }
+        };
+
+        // Admin Dropdown Logic
+        window.toggleAdminDropdown = function() {
+            const dropdown = document.getElementById('admin-dropdown');
+            dropdown.classList.toggle('hidden');
+        };
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            const dropdown = document.getElementById('admin-dropdown');
+            const btn = document.getElementById('admin-menu-btn');
+            if (dropdown && !dropdown.classList.contains('hidden') && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        // Change Password Modal
+        window.openChangePwdModal = function() {
+            document.getElementById('admin-dropdown').classList.add('hidden');
+            toggleModal('change-pwd-modal', true);
+        };
+        window.closeChangePwdModal = () => toggleModal('change-pwd-modal', false);
+
+        /* -------------------------------------------------------------
+           HYBRID ACCESS CONCEPT (Firebase Auth)
+           Main admin uses Firebase, staff uses Firestore documents.
+           This is a conceptual placeholder block.
+        ------------------------------------------------------------- */
+        const FirebaseAuth = {
+            checkUser: () => {
+                // Example: onAuthStateChanged
+                // console.log("Checking hybrid auth state...");
+            }
+        };
+
+        // UI Utils
+        function toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            if (show) {
+                modal.classList.remove('hidden');
+                // slight delay for animation
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0');
+                    modal.children[0].classList.remove('scale-95');
+                }, 10);
+            } else {
+                modal.classList.add('opacity-0');
+                modal.children[0].classList.add('scale-95');
+                setTimeout(() => modal.classList.add('hidden'), 300);
+            }
+        }
+
+        window.openProvisionModal = () => toggleModal('provision-modal', true);
+        window.closeProvisionModal = () => toggleModal('provision-modal', false);
+        window.openCreatePkgModal = () => toggleModal('create-pkg-modal', true);
+        window.closeCreatePkgModal = () => toggleModal('create-pkg-modal', false);
+
+        // Edit Tenant Modal
+        window.openEditModal = function(id, domain, port, pkg, username, email, whatsapp, address, expiresAt) {
+            document.getElementById('edit-id').value = id;
+            document.getElementById('edit-domain').value = domain;
+            document.getElementById('edit-port').value = port;
+            document.getElementById('edit-package').value = pkg || 'Free';
+            document.getElementById('edit-password').value = '';
+            document.getElementById('edit-username').value = username || '';
+            document.getElementById('edit-email').value = email || '';
+            document.getElementById('edit-whatsapp').value = whatsapp || '';
+            document.getElementById('edit-address').value = address || '';
+            if (expiresAt) {
+                const d = new Date(expiresAt);
+                document.getElementById('edit-expiresAt').value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            } else {
+                document.getElementById('edit-expiresAt').value = '';
+            }
+            toggleModal('edit-modal', true);
+        };
+        window.closeEditModal = () => toggleModal('edit-modal', false);
+
+        // Tenant Sidebar Modal
+        window.openSidebarModal = async function(id) {
+            document.getElementById('sidebar-tenant-id').value = id;
+            document.getElementById('sidebar-tbody').innerHTML = '<tr><td colspan="2" class="text-center py-4">Loading...</td></tr>';
+            toggleModal('sidebar-modal', true);
+
+            try {
+                const res = await fetch(`/api/tenants/${id}/sidebar`);
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+                
+                const states = data.states || {};
+                const tbody = document.getElementById('sidebar-tbody');
+                tbody.innerHTML = '';
+                MENU_DEFINITIONS.forEach(menu => {
+                    const state = states[menu.key] || 'visible';
+                    tbody.insertAdjacentHTML('beforeend', `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 dark:bg-slate-800 transition-colors">
+                            <td class="px-4 py-3">
+                                <div class="font-semibold text-slate-800 dark:text-slate-200">${menu.labelDefault}</div>
+                                <div class="text-xs text-slate-400 dark:text-slate-500">${menu.key}</div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <select class="sidebar-select w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-sm focus:border-brand-500 outline-none" data-key="${menu.key}">
+                                    <option value="visible" ${state==='visible'?'selected':''}>Visible</option>
+                                    <option value="hidden" ${state==='hidden'?'selected':''}>Hidden</option>
+                                    <option value="locked" ${state==='locked'?'selected':''}>Locked</option>
+                                </select>
+                            </td>
+                        </tr>
+                    `);
+                });
+            } catch (err) {
+                document.getElementById('sidebar-tbody').innerHTML = `<tr><td colspan="2" class="text-center py-4 text-red-500">Failed to load</td></tr>`;
+            }
+        };
+        window.closeSidebarModal = () => toggleModal('sidebar-modal', false);
+
+        // Edit Package Modal
+        window.openEditPkgModal = function(id, name, mc, mr, wa, pay) {
+            document.getElementById('edit-pkg-id').value = id;
+            document.getElementById('edit-pkg-name').value = name;
+            document.getElementById('edit-pkg-max-customers').value = mc;
+            document.getElementById('edit-pkg-max-routers').value = mr;
+            document.getElementById('edit-pkg-wa').checked = wa;
+            document.getElementById('edit-pkg-payment').checked = pay;
+            toggleModal('edit-pkg-modal', true);
+        };
+        window.closeEditPkgModal = () => toggleModal('edit-pkg-modal', false);
+
+        // Package Sidebar Modal
+        window.openPackageSidebarModal = async function(pkgId, pkgName) {
+            document.getElementById('package-sidebar-id').value = pkgId;
+            document.getElementById('package-sidebar-tbody').innerHTML = '<tr><td colspan="2" class="text-center py-4">Loading...</td></tr>';
+            toggleModal('package-sidebar-modal', true);
+
+            try {
+                const res = await fetch(`/api/packages/${pkgId}/sidebar`);
+                const data = await res.json();
+                if (data.error) throw new Error(data.error);
+                
+                const states = data.states || {};
+                const tbody = document.getElementById('package-sidebar-tbody');
+                tbody.innerHTML = '';
+                MENU_DEFINITIONS.forEach(menu => {
+                    const state = states[menu.key] || 'visible';
+                    tbody.insertAdjacentHTML('beforeend', `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 dark:bg-slate-800 transition-colors">
+                            <td class="px-4 py-3">
+                                <div class="font-semibold text-slate-800 dark:text-slate-200">${menu.labelDefault}</div>
+                                <div class="text-xs text-slate-400 dark:text-slate-500">${menu.key}</div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <select class="package-sidebar-select w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-sm focus:border-brand-500 outline-none" data-key="${menu.key}">
+                                    <option value="visible" ${state==='visible'?'selected':''}>Visible</option>
+                                    <option value="hidden" ${state==='hidden'?'selected':''}>Hidden</option>
+                                    <option value="locked" ${state==='locked'?'selected':''}>Locked</option>
+                                </select>
+                            </td>
+                        </tr>
+                    `);
+                });
+            } catch (err) {
+                document.getElementById('package-sidebar-tbody').innerHTML = `<tr><td colspan="2" class="text-center py-4 text-red-500">Failed to load</td></tr>`;
+            }
+        };
+        window.closePackageSidebarModal = () => toggleModal('package-sidebar-modal', false);
+
+
+        // --- TABS ---
+        window.switchTab = function(tabName) {
+            const tenantsTab = document.getElementById('tenants-tab');
+            const packagesTab = document.getElementById('packages-tab');
+            const topbarTitle = document.getElementById('topbar-title');
+            
+            if (tabName === 'tenants') {
+                tenantsTab.classList.add('active');
+                packagesTab.classList.remove('active');
+                if(topbarTitle) topbarTitle.textContent = i18n[currentLang]['managed-instances'];
+            } else {
+                packagesTab.classList.add('active');
+                tenantsTab.classList.remove('active');
+                if(topbarTitle) topbarTitle.textContent = i18n[currentLang]['sub-packages'];
+            }
+            
+            // Desktop active states
+            const dBtnT = document.getElementById('tab-btn-tenants');
+            const dBtnP = document.getElementById('tab-btn-packages');
+            
+            dBtnT.className = tabName === 'tenants' 
+                ? 'nav-btn active flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors bg-brand-50 text-brand-700 shadow-sm'
+                : 'nav-btn flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
+                
+            dBtnP.className = tabName === 'packages'
+                ? 'nav-btn active flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors bg-brand-50 text-brand-700 shadow-sm'
+                : 'nav-btn flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
+            
+            // Mobile active states
+            document.getElementById('mob-tab-btn-tenants').className = tabName === 'tenants'
+                ? 'nav-btn active flex flex-col items-center gap-1 p-2 text-brand-600 transition-colors'
+                : 'nav-btn flex flex-col items-center gap-1 p-2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400 transition-colors';
+            document.getElementById('mob-tab-btn-packages').className = tabName === 'packages'
+                ? 'nav-btn active flex flex-col items-center gap-1 p-2 text-brand-600 transition-colors'
+                : 'nav-btn flex flex-col items-center gap-1 p-2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:text-slate-400 transition-colors';
+        };
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchPackages();
+            fetchTenants();
+            FirebaseAuth.checkUser(); // Concept Hook
+
+            // Live Search Setup
+            const searchInput = document.getElementById('search-tenant');
+            searchInput.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = allTenantsData.filter(t => 
+                    t.name.toLowerCase().includes(term) || 
+                    t.domain.toLowerCase().includes(term) ||
+                    t.id.toString().includes(term)
+                );
+                renderTenantsTable(filtered);
+            });
+
+            // Logout Setup
+            document.querySelectorAll('.logout-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    try {
+                        await fetch('/api/logout', { method: 'POST' });
+                        window.location.href = '/';
+                    } catch(e) {}
+                });
+            });
+
+            // Provision Form Submits
+            document.getElementById('provision-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('submit-btn');
+                const spinner = document.getElementById('btn-spinner');
+                const alertBox = document.getElementById('alert-box');
+
+                btn.disabled = true; spinner.classList.remove('hidden'); alertBox.classList.add('hidden');
+                const payload = {
+                    tenantName: document.getElementById('tenantName').value.trim().toLowerCase(),
+                    domain: document.getElementById('domain').value.trim().toLowerCase(),
+                    packageLevel: document.getElementById('packageLevel').value,
+                    adminUsername: document.getElementById('adminUsername').value.trim(),
+                    adminPassword: document.getElementById('adminPassword').value,
+                    email: document.getElementById('email').value.trim(),
+                    whatsapp: document.getElementById('whatsapp').value.trim(),
+                    address: document.getElementById('address').value.trim(),
+                    expiresAt: document.getElementById('expiresAt').value || null
+                };
+
+                try {
+                    const res = await fetch('/api/provision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Failed to provision');
+                    alertBox.textContent = `Success! Tenant deployed on port ${data.tenant.port}.`;
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-4 bg-emerald-50 text-emerald-700 border border-emerald-100';
+                    alertBox.classList.remove('hidden');
+                    document.getElementById('provision-form').reset();
+                    fetchTenants();
+                    setTimeout(() => closeProvisionModal(), 2000);
+                } catch (err) {
+                    alertBox.textContent = err.message;
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-4 bg-red-50 text-red-700 border border-red-100';
+                    alertBox.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false; spinner.classList.add('hidden');
+                }
+            });
+
+            // Edit Form Submit
+            document.getElementById('edit-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('edit-submit-btn');
+                const spinner = document.getElementById('edit-btn-spinner');
+                const alertBox = document.getElementById('edit-alert');
+                
+                btn.disabled = true; spinner.classList.remove('hidden'); alertBox.classList.add('hidden');
+                const id = document.getElementById('edit-id').value;
+                const payload = {
+                    domain: document.getElementById('edit-domain').value.trim().toLowerCase(),
+                    port: document.getElementById('edit-port').value,
+                    packageLevel: document.getElementById('edit-package').value,
+                    adminPassword: document.getElementById('edit-password').value,
+                    adminUsername: document.getElementById('edit-username').value.trim(),
+                    email: document.getElementById('edit-email').value.trim(),
+                    whatsapp: document.getElementById('edit-whatsapp').value.trim(),
+                    address: document.getElementById('edit-address').value.trim(),
+                    expiresAt: document.getElementById('edit-expiresAt').value || null
+                };
+
+                try {
+                    const res = await fetch(`/api/tenants/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Failed to update');
+                    closeEditModal();
+                    fetchTenants();
+                } catch (err) {
+                    alertBox.textContent = err.message;
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-4 bg-red-50 text-red-700 border border-red-100';
+                    alertBox.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false; spinner.classList.add('hidden');
+                }
+            });
+
+            // Sidebar Form Submit
+            document.getElementById('sidebar-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('sidebar-submit-btn');
+                const spinner = document.getElementById('sidebar-btn-spinner');
+                const alertBox = document.getElementById('sidebar-alert');
+                
+                btn.disabled = true; spinner.classList.remove('hidden'); alertBox.classList.add('hidden');
+                const id = document.getElementById('sidebar-tenant-id').value;
+                const states = {};
+                document.querySelectorAll('.sidebar-select').forEach(sel => { states[sel.dataset.key] = sel.value; });
+
+                try {
+                    const res = await fetch(`/api/tenants/${id}/sidebar`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ states }) });
+                    const data = await res.json();
+                    if (data.success) closeSidebarModal();
+                    else throw new Error(data.error || 'Failed to save settings');
+                } catch (err) {
+                    alertBox.textContent = err.message;
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-4 bg-red-50 text-red-700 border border-red-100';
+                    alertBox.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false; spinner.classList.add('hidden');
+                }
+            });
+
+            // Create Package Form Submit
+            document.getElementById('package-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('pkg-submit-btn');
+                const alertBox = document.getElementById('pkg-alert-box');
+                btn.disabled = true; alertBox.classList.add('hidden');
+
+                try {
+                    const payload = {
+                        name: document.getElementById('pkgName').value.trim(),
+                        max_customers: parseInt(document.getElementById('pkgMaxCustomers').value),
+                        max_routers: parseInt(document.getElementById('pkgMaxRouters').value),
+                        wa_gateway: document.getElementById('pkgWaGateway').checked,
+                        payment_gateway: document.getElementById('pkgPaymentGateway').checked
+                    };
+                    const res = await fetch('/api/packages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error);
+
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-2 bg-emerald-50 text-emerald-700 border border-emerald-100';
+                    alertBox.textContent = 'Package created successfully!';
+                    alertBox.classList.remove('hidden');
+                    document.getElementById('package-form').reset();
+                    fetchPackages();
+                    setTimeout(() => closeCreatePkgModal(), 1500);
+                } catch (err) {
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-2 bg-red-50 text-red-700 border border-red-100';
+                    alertBox.textContent = err.message;
+                    alertBox.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            // Edit Package Form Submit
+            document.getElementById('edit-pkg-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('edit-pkg-submit-btn');
+                const alertBox = document.getElementById('edit-pkg-alert');
+                const id = document.getElementById('edit-pkg-id').value;
+                btn.disabled = true; alertBox.classList.add('hidden');
+
+                try {
+                    const payload = {
+                        name: document.getElementById('edit-pkg-name').value.trim(),
+                        max_customers: parseInt(document.getElementById('edit-pkg-max-customers').value),
+                        max_routers: parseInt(document.getElementById('edit-pkg-max-routers').value),
+                        wa_gateway: document.getElementById('edit-pkg-wa').checked,
+                        payment_gateway: document.getElementById('edit-pkg-payment').checked
+                    };
+                    const res = await fetch(`/api/packages/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error);
+                    closeEditPkgModal();
+                    fetchPackages();
+                } catch (err) {
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-2 bg-red-50 text-red-700 border border-red-100';
+                    alertBox.textContent = err.message;
+                    alertBox.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+
+            // Package Sidebar Form Submit
+            document.getElementById('package-sidebar-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('package-sidebar-submit-btn');
+                const spinner = document.getElementById('package-sidebar-btn-spinner');
+                const alertBox = document.getElementById('package-sidebar-alert');
+                const id = document.getElementById('package-sidebar-id').value;
+                
+                btn.disabled = true; spinner.classList.remove('hidden'); alertBox.classList.add('hidden');
+                const states = {};
+                document.querySelectorAll('.package-sidebar-select').forEach(sel => { states[sel.dataset.key] = sel.value; });
+
+                try {
+                    const res = await fetch(`/api/packages/${id}/sidebar`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ states }) });
+                    const data = await res.json();
+                    if (data.success) closePackageSidebarModal();
+                    else throw new Error(data.error || 'Failed to save settings');
+                } catch (err) {
+                    alertBox.textContent = err.message;
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-4 bg-red-50 text-red-700 border border-red-100';
+                    alertBox.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false; spinner.classList.add('hidden');
+                }
+            });
+        });
+
+        // Change Password Submit
+        document.getElementById('change-pwd-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('pwd-submit-btn');
+            const spinner = document.getElementById('pwd-btn-spinner');
+            const alertBox = document.getElementById('pwd-alert');
+            
+            btn.disabled = true; spinner.classList.remove('hidden'); alertBox.classList.add('hidden');
+            
+            // MOCK Implementation (Backend does not support this route yet)
+            // In the future, send this to /api/admin/password
+            setTimeout(() => {
+                alertBox.textContent = currentLang === 'id' ? 'Fitur ini masih dalam tahap pengembangan!' : 'This feature is under development!';
+                alertBox.className = 'p-3 rounded-lg text-sm mt-4 bg-yellow-50 text-yellow-700 border border-yellow-100';
+                alertBox.classList.remove('hidden');
+                btn.disabled = false; spinner.classList.add('hidden');
+            }, 800);
+        });
+
+        // --- TENANTS FETCH & RENDER ---
+        window.toggleTenant = async function(id) {
+            if (!confirm('Are you sure you want to toggle this tenant?')) return;
+            try {
+                const res = await fetch(`/api/tenants/${id}/toggle`, { method: 'POST' });
+                if (res.status === 401) { window.location.href = '/'; return; }
+                await fetchTenants();
+            } catch (err) {
+                alert('Failed to toggle tenant');
+            }
+        };
+
+        window.deleteTenant = function(id, name) {
+            document.getElementById('delete-tenant-id').value = id;
+            document.getElementById('delete-tenant-name').textContent = name;
+            
+            const modal = document.getElementById('delete-confirm-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.children[0].classList.remove('scale-95');
+                modal.children[0].classList.add('scale-100');
+            }, 10);
+        };
+
+        window.closeDeleteConfirmModal = function() {
+            const modal = document.getElementById('delete-confirm-modal');
+            modal.classList.add('opacity-0');
+            modal.children[0].classList.remove('scale-100');
+            modal.children[0].classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        };
+
+        window.executeDeleteTenant = async function() {
+            const id = document.getElementById('delete-tenant-id').value;
+            const btn = document.getElementById('delete-submit-btn');
+            const spinner = document.getElementById('delete-btn-spinner');
+            const alertBox = document.getElementById('delete-alert');
+            
+            btn.disabled = true;
+            spinner.classList.remove('hidden');
+            alertBox.classList.add('hidden');
+            
+            try {
+                const res = await fetch(`/api/tenants/${id}`, { method: 'DELETE' });
+                const data = await res.json();
+                
+                if (data.success) {
+                    closeDeleteConfirmModal();
+                    await fetchTenants();
+                } else {
+                    alertBox.textContent = data.error || 'Failed to delete';
+                    alertBox.className = 'p-3 rounded-lg text-sm mt-2 mb-4 bg-red-100 text-red-700';
+                    alertBox.classList.remove('hidden');
+                }
+            } catch (err) {
+                alertBox.textContent = 'Network error occurred';
+                alertBox.className = 'p-3 rounded-lg text-sm mt-2 mb-4 bg-red-100 text-red-700';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                spinner.classList.add('hidden');
+            }
+        };
+
+        async function fetchTenants() {
+            try {
+                const res = await fetch('/api/tenants');
+                if (res.status === 401) { window.location.href = '/'; return; }
+                const tenants = await res.json();
+                allTenantsData = tenants;
+                document.getElementById('tenant-count').textContent = tenants.length;
+                renderTenantsTable(tenants);
+            } catch (err) {
+                console.error('Failed to fetch tenants:', err);
+            }
+        }
+
+        function renderTenantsTable(tenants) {
+            const tbody = document.getElementById('tenants-tbody');
+            tbody.innerHTML = '';
+            
+            if (tenants.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500 dark:text-slate-400 text-sm">No instances found</td></tr>`;
+                return;
+            }
+
+            tenants.forEach(t => {
+                const statusColor = t.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 dark:bg-slate-800/80 transition-colors group';
+                tr.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center font-bold text-xs uppercase">
+                                ${t.name.substring(0,2)}
+                            </div>
+                            <div>
+                                <div class="font-semibold text-slate-900 dark:text-white">${t.name}</div>
+                                <a href="http://${t.domain}" target="_blank" class="text-xs text-brand-600 hover:underline">${t.domain}</a>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-700 border border-purple-200">
+                            ${t.package || 'Free'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                        ${t.expires_at ? new Date(t.expires_at).toLocaleDateString() : 'Permanent'}
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-col gap-1 items-start">
+                            <span class="px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${statusColor}">${t.status}</span>
+                            <span class="text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">:${t.port}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="flex justify-end gap-2 transition-opacity">
+                            <button onclick="toggleTenant(${t.id})" class="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-sm hover:shadow transition-all" title="Toggle Status">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg>
+                            </button>
+                            <button onclick="openSidebarModal(${t.id})" class="p-1.5 text-purple-500 hover:text-purple-700 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-sm hover:shadow transition-all" title="Sidebar Menu">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                            </button>
+                            <button onclick="openEditModal(${t.id}, '${t.domain}', ${t.port}, '${t.package || 'Free'}', '${t.admin_username || ''}', '${t.email || ''}', '${t.whatsapp || ''}', '${t.address || ''}', '${t.expires_at || ''}')" class="p-1.5 text-brand-500 hover:text-brand-700 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-sm hover:shadow transition-all" title="Edit">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            </button>
+                            <button onclick="deleteTenant(${t.id}, '${t.name}')" class="p-1.5 text-red-500 hover:text-red-700 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-sm hover:shadow transition-all" title="Delete">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- PACKAGES FETCH & RENDER ---
+        async function fetchPackages() {
+            try {
+                const res = await fetch('/api/packages');
+                const pkgs = await res.json();
+                const tbody = document.getElementById('packages-tbody');
+                tbody.innerHTML = '';
+                const select1 = document.getElementById('packageLevel');
+                const select2 = document.getElementById('edit-package');
+                select1.innerHTML = '';
+                select2.innerHTML = '';
+
+                if (pkgs.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-500 dark:text-slate-400 text-sm">No packages found</td></tr>`;
+                    return;
+                }
+
+                pkgs.forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50/80 dark:bg-slate-800/80 transition-colors group';
+                    
+                    const waIcon = p.wa_gateway ? '<svg class="w-4 h-4 text-emerald-500 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>' : '<svg class="w-4 h-4 text-slate-300 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+                    const payIcon = p.payment_gateway ? '<svg class="w-4 h-4 text-emerald-500 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>' : '<svg class="w-4 h-4 text-slate-300 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
+                    tr.innerHTML = `
+                        <td class="px-6 py-4">
+                            <div class="font-semibold text-slate-900 dark:text-white">${p.name}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">ID: ${p.id}</div>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
+                            <div><span class="font-semibold">${p.max_customers === 999999999 ? '∞' : p.max_customers}</span> Users</div>
+                            <div><span class="font-semibold">${p.max_routers === 999999999 ? '∞' : p.max_routers}</span> Routers</div>
+                        </td>
+                        <td class="px-6 py-4 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+                            <div class="flex items-center">${waIcon} WA Gateway</div>
+                            <div class="flex items-center">${payIcon} Payment Gateway</div>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                             <div class="flex justify-end gap-2 transition-opacity">
+                                <button onclick="openPackageSidebarModal(${p.id}, '${p.name}')" class="p-1.5 text-purple-500 hover:text-purple-700 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-sm hover:shadow transition-all" title="Sidebar Menu">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                                </button>
+                                <button onclick="openEditPkgModal(${p.id}, '${p.name}', ${p.max_customers}, ${p.max_routers}, ${p.wa_gateway}, ${p.payment_gateway})" class="p-1.5 text-brand-500 hover:text-brand-700 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-sm hover:shadow transition-all" title="Edit">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                </button>
+                                <button onclick="deletePackage(${p.id})" class="p-1.5 text-red-500 hover:text-red-700 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-sm hover:shadow transition-all" title="Delete">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+
+                    const optText = `${p.name} (${p.max_customers === 999999999 ? 'Unlimited' : p.max_customers} Cust)`;
+                    select1.insertAdjacentHTML('beforeend', `<option value="${p.name}">${optText}</option>`);
+                    select2.insertAdjacentHTML('beforeend', `<option value="${p.name}">${optText}</option>`);
+                });
+            } catch (err) {
+                console.error('Failed to load packages', err);
+            }
+        }
+
+        window.deletePackage = async function deletePackage(id) {
+            if (!confirm('Are you sure you want to delete this package?')) return;
+            try {
+                const res = await fetch(`/api/packages/${id}`, { method: 'DELETE' });
+                const data = await res.json();
+                if(data.success) fetchPackages();
+                else alert(data.error);
+            } catch (err) {
+                alert('Failed to delete package');
+            }
+        }
+    </script>
+</body>
+</html>
